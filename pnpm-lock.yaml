@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       tegaki:
-        specifier: ^0.17.0
-        version: 0.17.1(@nuxt/kit@3.21.2)(vue@3.5.32(typescript@5.9.3))
+        specifier: ^1.1.0
+        version: 1.1.0(@nuxt/kit@3.21.2)(vue@3.5.32(typescript@5.9.3))
     devDependencies:
       '@iconify-json/logos':
         specifier: ^1.2.11
@@ -2476,17 +2476,21 @@ packages:
     resolution: {integrity: sha512-WZzIx3rC1CvbMDloLsVw0lkZVKJWbrkJ0k1ghKFmcnPrW1+jWbgTkTEWVtD9lMdmI4jZEz40+naBxl1dCUhXXw==}
     engines: {node: '>=14.16'}
 
-  tegaki@0.17.1:
-    resolution: {integrity: sha512-KhCl5I//xstclHVaBC8+IVjPDWQ7RoDL0gEcVLZz+coH1DCTC5VH0EypN2Cj+GS8JXHRGB51MkJQrfZ1XnAxiw==}
+  tegaki@1.1.0:
+    resolution: {integrity: sha512-rsNSOIzu2FEgDH/1K2FLoKuP/gzN/rKGAD+V8Z50fAqa1NU/uTwOQONWYB9IMUB6fGDVsVbpOFzocJ1PLNGQrg==}
+    hasBin: true
     peerDependencies:
       '@nuxt/kit': ^3.0.0 || ^4.0.0
-      harfbuzzjs: ^0.10.3
+      astro: '>=4.0.0'
+      harfbuzzjs: ^1.1.0
       react: '>=18'
       solid-js: '>=1'
       svelte: '>=5'
       vue: '>=3'
     peerDependenciesMeta:
       '@nuxt/kit':
+        optional: true
+      astro:
         optional: true
       harfbuzzjs:
         optional: true
@@ -5787,7 +5791,7 @@ snapshots:
       function-timeout: 0.1.1
       time-span: 5.1.0
 
-  tegaki@0.17.1(@nuxt/kit@3.21.2)(vue@3.5.32(typescript@5.9.3)):
+  tegaki@1.1.0(@nuxt/kit@3.21.2)(vue@3.5.32(typescript@5.9.3)):
     optionalDependencies:
       '@nuxt/kit': 3.21.2
       vue: 3.5.32(typescript@5.9.3)

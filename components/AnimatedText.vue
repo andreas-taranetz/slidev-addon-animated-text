@@ -1,6 +1,17 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { computeTextLayout, TegakiEngine } from 'tegaki/core';
+import {
+  annotatePlugin,
+  boilPlugin,
+  globalGradientPlugin,
+  glowPlugin,
+  parsePluginSpecs,
+  registerPlugin,
+  strokeGradientPlugin,
+  taperPlugin,
+  TegakiEngine,
+  variationPlugin,
+} from 'tegaki/core';
 import caveatBundle from 'tegaki/fonts/caveat';
 import italiannoBundle from 'tegaki/fonts/italianno';
 import parisienneBundle from 'tegaki/fonts/parisienne';
@@ -10,6 +21,16 @@ import italiannoFontUrl from '../fonts/italianno.ttf' with { type: 'url' };
 import parisienneFontUrl from '../fonts/parisienne.ttf' with { type: 'url' };
 import tangerineFontUrl from '../fonts/tangerine.ttf' with { type: 'url' };
 import { getDefaultFont, getFont } from '../fontRegistry.ts';
+
+registerPlugin(
+  annotatePlugin,
+  boilPlugin,
+  globalGradientPlugin,
+  glowPlugin,
+  strokeGradientPlugin,
+  taperPlugin,
+  variationPlugin,
+);
 
 const FONT_SOURCES = {
   caveat: { bundle: caveatBundle, fontUrl: caveatFontUrl },
@@ -22,6 +43,64 @@ const TEGAKI_PAD_V = 'max(0.2em, 0.9em - 0.5lh)';
 const DEFAULT_QUALITY = {
   pixelRatio: 2,
 };
+const SHAPER_MANAGED_FEATURES = new Set(['init', 'medi', 'fina', 'isol', 'rlig', 'frac', 'numr', 'dnom']);
+
+function fontFeatureSettings(features) {
+  if (!features?.length)
+    return "'calt' 0, 'liga' 0";
+  const explicit = features.filter((tag) => !SHAPER_MANAGED_FEATURES.has(tag));
+  if (explicit.length === 0)
+    return 'normal';
+  return explicit.map((f) => `'${f}' 1`).join(', ');
+}
+
+function translateLegacyEffects(effects) {
+  if (!effects || typeof effects !== 'object')
+    return { plugins: [], pressure: undefined };
+
+  const plugins = [];
+  let pressure;
+
+  if (effects.taper) {
+    plugins.push(taperPlugin(typeof effects.taper === 'object' ? effects.taper : undefined));
+  }
+  if (effects.globalGradient) {
+    plugins.push(globalGradientPlugin(typeof effects.globalGradient === 'object' ? effects.globalGradient : undefined));
+  }
+  const strokeGrad = effects.strokeGradient ?? effects.gradient;
+  if (strokeGrad) {
+    if (typeof strokeGrad === 'object') {
+      plugins.push(strokeGradientPlugin(
+        strokeGrad.colors === 'rainbow' ? { ...strokeGrad, colors: [] } : strokeGrad,
+      ));
+    }
+    else {
+      plugins.push(strokeGradientPlugin());
+    }
+  }
+  if (effects.glow) {
+    if (typeof effects.glow === 'object') {
+      const { radius, offsetX, offsetY, ...rest } = effects.glow;
+      plugins.push(glowPlugin({
+        ...rest,
+        ...(radius !== undefined ? { radius: typeof radius === 'number' ? `${radius}px` : radius } : {}),
+        ...(offsetX !== undefined ? { offsetX: typeof offsetX === 'number' ? `${offsetX}px` : offsetX } : {}),
+        ...(offsetY !== undefined ? { offsetY: typeof offsetY === 'number' ? `${offsetY}px` : offsetY } : {}),
+      }));
+    }
+    else {
+      plugins.push(glowPlugin());
+    }
+  }
+  if (effects.pressureWidth === false) {
+    pressure = 0;
+  }
+  else if (typeof effects.pressureWidth === 'object' && typeof effects.pressureWidth.strength === 'number') {
+    pressure = effects.pressureWidth.strength;
+  }
+
+  return { plugins, pressure };
+}
 
 const props = defineProps({
   text: {
@@ -49,7 +128,23 @@ const props = defineProps({
     default: 0,
   },
   time: {
-    type: [Number, Object],
+    type: [Number, String, Object],
+    default: undefined,
+  },
+  reducedMotion: {
+    type: String,
+    default: undefined,
+  },
+  pressure: {
+    type: Number,
+    default: undefined,
+  },
+  plugins: {
+    type: [Array, String],
+    default: undefined,
+  },
+  seed: {
+    type: [Number, String],
     default: undefined,
   },
   effects: {
@@ -72,7 +167,19 @@ const props = defineProps({
     type: Function,
     default: undefined,
   },
+  onChangeTimeline: {
+    type: Function,
+    default: undefined,
+  },
   direction: {
+    type: String,
+    default: undefined,
+  },
+  shaper: {
+    type: Boolean,
+    default: undefined,
+  },
+  fallbackFont: {
     type: String,
     default: undefined,
   },
@@ -105,10 +212,31 @@ const resolvedFont = computed(() => {
 });
 
 const resolvedFontFamily = computed(() => {
+  const parts = [`'${resolvedFont.value.family}'`];
   if (resolvedFont.value.fullFamily)
-    return `'${resolvedFont.value.family}', '${resolvedFont.value.fullFamily}'`;
-  return `'${resolvedFont.value.family}'`;
+    parts.push(`'${resolvedFont.value.fullFamily}'`);
+  if (props.fallbackFont)
+    parts.push(props.fallbackFont);
+  return parts.join(', ');
 });
+
+const legacyEffects = computed(() => translateLegacyEffects(props.effects));
+
+const resolvedPlugins = computed(() => {
+  const explicit = typeof props.plugins === 'string'
+    ? parsePluginSpecs(props.plugins)
+    : props.plugins;
+
+  if (explicit && legacyEffects.value.plugins.length > 0)
+    return [...legacyEffects.value.plugins, ...explicit];
+  if (explicit)
+    return explicit;
+  if (legacyEffects.value.plugins.length > 0)
+    return legacyEffects.value.plugins;
+  return undefined;
+});
+
+const resolvedPressure = computed(() => props.pressure ?? legacyEffects.value.pressure);
 
 const engineOptions = computed(() => ({
   text: props.text,
@@ -119,7 +247,10 @@ const engineOptions = computed(() => ({
     loop: props.loop,
     delay: props.delay,
   },
-  effects: props.effects,
+  reducedMotion: props.reducedMotion,
+  pressure: resolvedPressure.value,
+  plugins: resolvedPlugins.value,
+  seed: props.seed,
   quality: {
     ...DEFAULT_QUALITY,
     ...props.quality,
@@ -127,15 +258,23 @@ const engineOptions = computed(() => ({
   timing: props.timing,
   showOverlay: props.showOverlay,
   onComplete: props.onComplete,
+  onChangeTimeline: props.onChangeTimeline,
   direction: props.direction,
+  shaper: props.shaper,
+  fallbackFont: props.fallbackFont,
 }));
 
 const placeholderStyle = computed(() => ({
   fontFamily: resolvedFontFamily.value,
   fontSize: 'inherit',
   lineHeight: 'inherit',
+  fontSynthesisWeight: 'none',
+  textRendering: 'geometricPrecision',
   display: 'inline-block',
-  padding: `${TEGAKI_PAD_V} 0.2em`,
+  paddingTop: TEGAKI_PAD_V,
+  paddingBottom: TEGAKI_PAD_V,
+  paddingInlineStart: '0.2em',
+  paddingInlineEnd: 'calc(0.2em + 2px)',
   whiteSpace: 'pre-wrap',
   overflowWrap: 'break-word',
   visibility: 'hidden',
@@ -154,32 +293,6 @@ const layerStyle = {
   pointerEvents: 'none',
 };
 
-function patchEngineLayoutMeasurement(instance) {
-  if (!instance._recomputeLayout)
-    return;
-
-  instance._recomputeLayout = function patchedRecomputeLayout() {
-    if (this._fontReady && this._font?.family && this._fontSize && this._containerWidth && this._text) {
-      const key = `${this._text}\0${this._font.family}\0${this._fontSize}\0${this._lineHeight}\0${this._containerWidth}\0${this._direction ?? ''}`;
-      if (key === this._layoutKey)
-        return;
-
-      this._layoutKey = key;
-      this._layout = computeTextLayout(
-        this._text,
-        this._fontSize,
-        resolvedFontFamily.value,
-        this._lineHeight,
-        this._containerWidth,
-      );
-    }
-    else {
-      this._layoutKey = '';
-      this._layout = null;
-    }
-  };
-}
-
 async function ensureFontLoaded(font) {
   for (const face of document.fonts) {
     if (face.family === font.family && face.status === 'loaded')
@@ -187,7 +300,8 @@ async function ensureFontLoaded(font) {
   }
 
   const face = new FontFace(font.family, `url(${font.fontUrl})`, {
-    featureSettings: "'calt' 0, 'liga' 0",
+    featureSettings: fontFeatureSettings(font.features),
+    weight: String(font.weight ?? 400),
   });
   const loaded = await face.load();
   document.fonts.add(loaded);
@@ -209,8 +323,6 @@ async function initEngine() {
 
     engine?.destroy();
     engine = new TegakiEngine(containerRef.value, engineOptions.value);
-    patchEngineLayoutMeasurement(engine);
-    engine.update(engineOptions.value);
   });
 }
 
@@ -260,20 +372,8 @@ watch(
 );
 
 watch(
-  () => ({
-    text: props.text,
-    speed: props.speed,
-    loop: props.loop,
-    delay: props.delay,
-    time: props.time,
-    effects: props.effects,
-    quality: props.quality,
-    timing: props.timing,
-    showOverlay: props.showOverlay,
-    onComplete: props.onComplete,
-    direction: props.direction,
-  }),
-  (options) => engine?.update({ ...options, font: resolvedFont.value }),
+  engineOptions,
+  (options) => engine?.update(options),
   { deep: true },
 );
 

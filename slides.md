@@ -100,7 +100,7 @@ Use the component in any slide:
 
 # Use any font
 
-Generate a bundle using the [Tegaki generator](https://gkurt.com/tegaki/generator/) and store the unzipped generator output in your project.
+Generate a bundle using the [Tegaki studio](https://tegaki.ink/studio/) and store the unzipped generator output in your project.
 
 For example `comic-neue/` contains: `bundle.ts`, `glyphData.json`, and `comic-neue.ttf`.
 
@@ -153,14 +153,14 @@ export default defineAppSetup(() => {
 
 ---
 
-# Effects
+# Plugins & Effects
 
 ```html
   <animated-text
     text="Fancy effects"
     font="parisienne"
     :speed="3"
-    :effects="{ glow: { radius: 6, color: '#ccc' }, globalGradient: { colors: ['#f00', '#0f0','#00f'] } }"
+    :plugins="[['glow', { radius: '6px', color: '#ccc' }], ['globalGradient', { colors: ['#f00', '#0f0', '#00f'] }]]"
     class="text-[100px]"
   />
 ```
@@ -170,7 +170,7 @@ export default defineAppSetup(() => {
     text="Fancy effects"
     font="parisienne"
     :speed="3"
-    :effects="{ glow: { radius: 6, color: '#ccc' }, globalGradient: { colors: ['#f00', '#0f0','#00f'] } }"
+    :plugins="[['glow', { radius: '6px', color: '#ccc' }], ['globalGradient', { colors: ['#f00', '#0f0', '#00f'] }]]"
   />
 
 ---
@@ -184,7 +184,8 @@ export default defineAppSetup(() => {
   font-size="64px"
   :speed="1.5"
   :loop="true"
-  :effects="{ glow: { radius: 6, color: '#7c3aed' }, pressureWidth: { strength: 0.8 } }"
+  :pressure="0.8"
+  :plugins="[['glow', { radius: '6px', color: '#7c3aed' }]]"
 />
 ```
 
@@ -194,7 +195,8 @@ export default defineAppSetup(() => {
   font-size="64px"
   :speed="1.5"
   :loop="true"
-  :effects="{ glow: { radius: 6, color: '#7c3aed' }, pressureWidth: { strength: 0.8 } }"
+  :pressure="0.8"
+  :plugins="[['glow', { radius: '6px', color: '#7c3aed' }]]"
 />
 
-See all configuration options in the [Tegaki docs](https://gkurt.com/tegaki/)
+See all configuration options in the [Tegaki docs](https://tegaki.ink/)

@@ -27,7 +27,7 @@
     "export": "slidev export"
   },
   "dependencies": {
-    "tegaki": "^0.17.0"
+    "tegaki": "^1.1.0"
   },
   "devDependencies": {
     "@iconify-json/logos": "^1.2.11",
