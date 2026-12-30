@@ -389,7 +389,10 @@ watch(
 
 watch(
   engineOptions,
-  (options) => engine?.update(options),
+  (options) => engine?.update({
+    ...options,
+    plugins: options.plugins ? [...options.plugins] : undefined,
+  }),
   { deep: true },
 );
 
