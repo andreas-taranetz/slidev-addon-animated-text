@@ -54,52 +54,68 @@ function fontFeatureSettings(features) {
   return explicit.map((f) => `'${f}' 1`).join(', ');
 }
 
-function translateLegacyEffects(effects) {
+function translateLegacyEffects(effects, unitsPerEm = 1000) {
   if (!effects || typeof effects !== 'object')
     return { plugins: [], pressure: undefined };
 
-  const plugins = [];
+  const tapers = [];
+  const globalGradients = [];
+  const strokeGradients = [];
+  const glows = [];
   let pressure;
+  const emScale = unitsPerEm > 0 ? unitsPerEm : 1000;
 
-  if (effects.taper) {
-    plugins.push(taperPlugin(typeof effects.taper === 'object' ? effects.taper : undefined));
-  }
-  if (effects.globalGradient) {
-    plugins.push(globalGradientPlugin(typeof effects.globalGradient === 'object' ? effects.globalGradient : undefined));
-  }
-  const strokeGrad = effects.strokeGradient ?? effects.gradient;
-  if (strokeGrad) {
-    if (typeof strokeGrad === 'object') {
-      plugins.push(strokeGradientPlugin(
-        strokeGrad.colors === 'rainbow' ? { ...strokeGrad, colors: [] } : strokeGrad,
+  for (const [key, raw] of Object.entries(effects)) {
+    if (raw == null)
+      continue;
+
+    const isObj = typeof raw === 'object';
+    const type = isObj && typeof raw.type === 'string' ? raw.type : key;
+
+    if (type === 'pressureWidth') {
+      if (raw === false || (isObj && raw.enabled === false)) {
+        pressure = 0;
+      }
+      else if (isObj && typeof raw.strength === 'number') {
+        pressure = raw.strength;
+      }
+      continue;
+    }
+
+    if (raw === false || (isObj && raw.enabled === false))
+      continue;
+
+    const cfg = isObj ? raw : {};
+
+    if (type === 'taper') {
+      const { enabled: _enabled, type: _type, ...rest } = cfg;
+      tapers.push(taperPlugin(isObj ? rest : undefined));
+    }
+    else if (type === 'globalGradient') {
+      const { enabled: _enabled, type: _type, ...rest } = cfg;
+      globalGradients.push(globalGradientPlugin(isObj ? rest : undefined));
+    }
+    else if (type === 'strokeGradient' || type === 'gradient') {
+      const { enabled: _enabled, type: _type, ...rest } = cfg;
+      strokeGradients.push(strokeGradientPlugin(
+        isObj ? (rest.colors === 'rainbow' ? { ...rest, colors: [] } : rest) : undefined,
       ));
     }
-    else {
-      plugins.push(strokeGradientPlugin());
-    }
-  }
-  if (effects.glow) {
-    if (typeof effects.glow === 'object') {
-      const { radius, offsetX, offsetY, ...rest } = effects.glow;
-      plugins.push(glowPlugin({
+    else if (type === 'glow') {
+      const { enabled: _enabled, type: _type, radius, offsetX, offsetY, ...rest } = cfg;
+      glows.push(glowPlugin({
         ...rest,
-        ...(radius !== undefined ? { radius: typeof radius === 'number' ? `${radius}px` : radius } : {}),
-        ...(offsetX !== undefined ? { offsetX: typeof offsetX === 'number' ? `${offsetX}px` : offsetX } : {}),
-        ...(offsetY !== undefined ? { offsetY: typeof offsetY === 'number' ? `${offsetY}px` : offsetY } : {}),
+        radius: radius === undefined ? '8px' : (typeof radius === 'number' ? `${radius}px` : radius),
+        ...(offsetX !== undefined ? { offsetX: typeof offsetX === 'number' ? offsetX / emScale : offsetX } : {}),
+        ...(offsetY !== undefined ? { offsetY: typeof offsetY === 'number' ? offsetY / emScale : offsetY } : {}),
       }));
     }
-    else {
-      plugins.push(glowPlugin());
-    }
-  }
-  if (effects.pressureWidth === false) {
-    pressure = 0;
-  }
-  else if (typeof effects.pressureWidth === 'object' && typeof effects.pressureWidth.strength === 'number') {
-    pressure = effects.pressureWidth.strength;
   }
 
-  return { plugins, pressure };
+  return {
+    plugins: [...tapers, ...globalGradients, ...strokeGradients, ...glows],
+    pressure,
+  };
 }
 
 const props = defineProps({
@@ -220,7 +236,7 @@ const resolvedFontFamily = computed(() => {
   return parts.join(', ');
 });
 
-const legacyEffects = computed(() => translateLegacyEffects(props.effects));
+const legacyEffects = computed(() => translateLegacyEffects(props.effects, resolvedFont.value.unitsPerEm));
 
 const resolvedPlugins = computed(() => {
   const explicit = typeof props.plugins === 'string'
