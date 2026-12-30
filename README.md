@@ -1,6 +1,6 @@
 # slidev-addon-animated-text
 
-Slidev addon exposing an `<animated-text>` component powered by [Tegaki](https://gkurt.com/tegaki/).
+Slidev addon exposing an `<animated-text>` component powered by [Tegaki](https://tegaki.ink/).
 
 See the example here [andreas-taranetz.github.io/slidev-addon-animated-text/](https://andreas-taranetz.github.io/slidev-addon-animated-text/)
 
@@ -44,7 +44,7 @@ Example:
 <animated-text text="Hello World!" font="italianno" />
 ```
 
-You can also register any [generated Tegaki](https://gkurt.com/tegaki/generator/) font bundle from your own deck and use it through the `font` prop, or set it as the new default using `setDefaultFont`:
+You can also register any [generated Tegaki](https://tegaki.ink/studio/) font bundle from your own deck and use it through the `font` prop, or set it as the new default using `setDefaultFont`:
 
 ```html
 // setup/main.ts
@@ -77,13 +77,20 @@ The component exposes the common Tegaki renderer options plus a few addon-level 
 | `speed` | `number` | `1` | Simple playback speed control |
 | `loop` | `boolean` | `false` | Loop the animation |
 | `delay` | `number` | `0` | Delay before animation start in seconds |
-| `time` | `number \| object` | `undefined` | Advanced Tegaki time control override. Takes precedence over `speed`, `loop`, and `delay` |
-| `effects` | `object` | `undefined` | Tegaki effects config |
+| `time` | `number \| string \| object` | `undefined` | Advanced Tegaki time control override (seconds, `'50%'`, `'css'`, or config object). Takes precedence over `speed`, `loop`, and `delay` |
+| `plugins` | `array \| string` | `undefined` | Tegaki plugins (`glow`, `taper`, `strokeGradient`, `globalGradient`, `variation`, `boil`, `annotate` are pre-registered by name) |
+| `pressure` | `number` | `undefined` | Pen pressure width strength (`0`–`1`, default `1`) |
+| `reduced-motion` | `'never' \| 'user' \| 'always'` | `undefined` | How uncontrolled playback handles `prefers-reduced-motion` |
+| `seed` | `number \| 'random'` | `undefined` | Random seed for deterministic or per-mount plugin variation |
+| `effects` | `object` | `undefined` | Deprecated Tegaki 0.x compatibility shim; prefer `plugins` and `pressure` |
 | `quality` | `object` | `{ pixelRatio: 2 }` | Tegaki quality config. The addon defaults to 2x supersampling for sharper canvas text |
 | `timing` | `object` | `undefined` | Tegaki timing config |
 | `show-overlay` | `boolean` | `false` | Shows the text overlay for debugging |
 | `on-complete` | `function` | `undefined` | Completion callback |
+| `on-change-timeline` | `function` | `undefined` | Callback invoked when the animation timeline changes |
 | `direction` | `string` | `undefined` | Text direction |
+| `shaper` | `boolean` | `undefined` | Enable or disable HarfBuzz text shaping |
+| `fallback-font` | `string` | `undefined` | CSS font-family list for characters outside the bundle |
 
 ## Examples
 
@@ -108,7 +115,7 @@ Explicit font override:
 <animated-text
   text="Fancy effects"
   font="parisienne"
-  :effects="{ glow: { radius: 8, color: '#00ccff' }, gradient: { colors: 'rainbow' } }"
+  :plugins="[['glow', { radius: '8px', color: '#00ccff' }], ['strokeGradient', {}]]"
 />
 ```
 
