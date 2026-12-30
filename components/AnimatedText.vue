@@ -64,6 +64,7 @@ function translateLegacyEffects(effects, unitsPerEm = 1000) {
   const glows = [];
   let pressure;
   const emScale = unitsPerEm > 0 ? unitsPerEm : 1000;
+  const hasExplicitStrokeGradient = effects.strokeGradient != null;
 
   for (const [key, raw] of Object.entries(effects)) {
     if (raw == null)
@@ -71,6 +72,9 @@ function translateLegacyEffects(effects, unitsPerEm = 1000) {
 
     const isObj = typeof raw === 'object';
     const type = isObj && typeof raw.type === 'string' ? raw.type : key;
+
+    if (key === 'gradient' && type === 'gradient' && hasExplicitStrokeGradient)
+      continue;
 
     if (type === 'pressureWidth') {
       if (raw === false || (isObj && raw.enabled === false)) {
